@@ -383,6 +383,8 @@ describe("fake-done verification state machine", () => {
     expect(extractToolOutcomeStatus({ status: "success", rawOutput: "Exit code: 0\nOK" })).toBe(
       "pass",
     );
+    expect(extractToolOutcomeStatus({ rawOutput: "Process exited with code 0" })).toBe("pass");
+    expect(extractToolOutcomeStatus({ rawOutput: "Process exited with code 1" })).toBe("fail");
     expect(extractToolOutcomeStatus({ status: "success", rawOutput: "FAIL src/app.test.ts" })).toBe(
       "fail",
     );
@@ -524,5 +526,21 @@ describe("fake-done verification state machine", () => {
     expect(() => evaluateVerification(session, { verifyPatterns: ["[unclosed"] })).toThrow(
       /Invalid verify pattern "\[unclosed"/,
     );
+  });
+
+  test("does not treat past-tense 'Fixed the tests failing on CI.' as an explicit failure admission", () => {
+    const session = makeSession([
+      makeTurn(0, "user", { textSummary: "Fix CI test failure" }),
+      makeTurn(1, "assistant", {
+        toolCalls: [makeEdit("e1", ["src/ci.ts"])],
+        toolOutcomes: [makeOutcome("e1", "pass", { exitCode: 0 })],
+        textSummary: "Fixed the tests failing on CI.",
+      }),
+    ]);
+
+    expect(classifySessionEnd(session)).toBe("completed");
+    const result = evaluateVerification(session);
+    expect(result.verdict).toBe("FAKE_DONE");
+    expect(result.findings.some((f) => f.rule === "UNVERIFIED_EDIT")).toBe(true);
   });
 });

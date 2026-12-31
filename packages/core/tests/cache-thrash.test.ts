@@ -420,4 +420,31 @@ describe("evaluateCacheAndLoops", () => {
     ).toBe(true);
     expect(combinedRes.cacheBustCount).toBe(1);
   });
+
+  test("does not emit RETRY_SPIRAL when 3 failed calls of the same command are separated by passing runs", () => {
+    const session = makeSession([
+      makeTurn(0, "assistant", {
+        timestamp: "2026-12-31T10:00:00.000Z",
+        model: "claude-sonnet-4-5",
+        toolCalls: [
+          makeShell("s1", "npm test"),
+          makeShell("s2", "npm test"),
+          makeShell("s3", "npm test"),
+          makeShell("s4", "npm test"),
+          makeShell("s5", "npm test"),
+        ],
+        toolOutcomes: [
+          makeOutcome("s1", "fail", 1, "FAIL 1"),
+          makeOutcome("s2", "pass", 0, "PASS 1"),
+          makeOutcome("s3", "fail", 1, "FAIL 2"),
+          makeOutcome("s4", "pass", 0, "PASS 2"),
+          makeOutcome("s5", "fail", 1, "FAIL 3"),
+        ],
+      }),
+    ]);
+
+    const res = evaluateCacheAndLoops(session);
+    expect(res.findings.filter((f) => f.rule === "RETRY_SPIRAL")).toHaveLength(0);
+    expect(res.retrySpiralCount).toBe(0);
+  });
 });

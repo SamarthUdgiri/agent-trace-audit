@@ -1,9 +1,11 @@
 import { sanitizePath } from "../redact.js";
+import { extractToolOutcomeStatus } from "../rules/classify.js";
 import type {
   NormalizedUsage,
   ParseWarning,
   ToolInvocation,
   ToolOutcome,
+  ToolOutcomeStatus,
   TraceSession,
   TraceTurn,
 } from "../schema.js";
@@ -16,7 +18,7 @@ import {
   buildSubagentWarning,
   extractRawCommand,
   extractTargetPaths,
-  inferOutcomeStatus,
+  extractTextFromContent,
   inferToolKind,
   isRecord,
   TraceParseError,
@@ -115,7 +117,13 @@ function parseCodexToolArgs(payload: Record<string, unknown>): unknown {
 function parseCodexToolOutput(
   payload: Record<string, unknown>,
   includeSnippets?: boolean,
-): { exitCode?: number; isError?: boolean; durationMs?: number; snippet?: string } {
+): {
+  status: ToolOutcomeStatus;
+  exitCode?: number;
+  isError?: boolean;
+  durationMs?: number;
+  snippet?: string;
+} {
   const rawOutput = payload.output;
   let exitCode = asNumber(payload.exit_code) ?? asNumber(payload.exitCode);
   let isError = asBoolean(payload.is_error) ?? asBoolean(payload.isError);
@@ -158,7 +166,15 @@ function parseCodexToolOutput(
     snippetSource = rawOutput.output ?? rawOutput.stdout ?? rawOutput.stderr ?? rawOutput;
   }
 
+  const fullOutputText = extractTextFromContent(snippetSource);
+  const status = extractToolOutcomeStatus({
+    exitCode,
+    isError,
+    rawOutput: fullOutputText,
+  });
+
   return {
+    status,
     exitCode,
     isError,
     durationMs,
@@ -364,7 +380,7 @@ export const codexCliAdapter: TraceAdapter = {
           const parsedOutput = parseCodexToolOutput(payload, options.includeSnippets);
           const outcome: ToolOutcome = {
             invocationId: callId,
-            status: inferOutcomeStatus(parsedOutput.exitCode, parsedOutput.isError),
+            status: parsedOutput.status,
             exitCode: parsedOutput.exitCode,
             isError: parsedOutput.isError,
             durationMs: parsedOutput.durationMs,

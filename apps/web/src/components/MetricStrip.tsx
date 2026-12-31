@@ -62,7 +62,7 @@ export function MetricStrip({ report }: MetricStripProps) {
         </div>
         <div className="mt-1 font-mono text-[11px] tabular-nums text-slate-500">
           {metrics.unpricedModels.length > 0
-            ? `${metrics.unpricedModels.length} unpriced model`
+            ? `${metrics.unpricedModels.length} unpriced model${metrics.unpricedModels.length === 1 ? "" : "s"}`
             : `Rates ${metrics.pricingDate}`}
         </div>
       </div>
@@ -76,7 +76,10 @@ export function MetricStrip({ report }: MetricStripProps) {
         </div>
         <div className="mt-1 font-mono text-[11px] tabular-nums text-slate-500">
           {metrics.failedVerificationCount > 0 ? (
-            <span className="text-rose-700">{metrics.failedVerificationCount} failed check</span>
+            <span className="text-rose-700">
+              {metrics.failedVerificationCount} failed check
+              {metrics.failedVerificationCount === 1 ? "" : "s"}
+            </span>
           ) : (
             "0 failed checks"
           )}

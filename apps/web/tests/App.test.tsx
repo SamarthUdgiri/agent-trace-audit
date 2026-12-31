@@ -74,6 +74,7 @@ describe("App", () => {
     // Switch to cache-thrash-50x
     await user.click(screen.getByTestId("demo-scenario-cache-thrash-50x"));
     expect(await screen.findByTestId("verdict-badge")).toHaveTextContent(/^VERIFIED$/);
+    expect(screen.getByText("3 failed checks")).toBeInTheDocument();
     expect(screen.getByTestId("findings-list")).toHaveTextContent(
       /CACHE_BUST_TTL|CACHE_BUST_PREFIX/,
     );

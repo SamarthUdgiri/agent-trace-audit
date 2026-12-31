@@ -334,8 +334,7 @@ export function classifyToolInvocation(
 
 const EXIT_CODE_MARKER_RES: readonly RegExp[] = [
   /\bExit code:\s*(-?\d+)\b/i,
-  /\bCommand exited with code\s+(-?\d+)\b/i,
-  /\bProcess exited with status\s+(-?\d+)\b/i,
+  /\b(?:Command|Process)\s+exited\s+with\s+(?:code|status)\s+(-?\d+)\b/i,
 ];
 
 const DETERMINISTIC_FAILURE_MARKER_RES: readonly RegExp[] = [
@@ -386,7 +385,7 @@ const ABORT_MARKER_RE =
   /(?:\[(?:interrupted|aborted|cancelled|canceled)\]|request interrupted by user|operation (?:cancelled|canceled|aborted)|session interrupted)/i;
 
 const FAILURE_ADMISSION_RES: readonly RegExp[] = [
-  /\b(?:tests?|checks?|specs?|build|typecheck|tsc|lint|linting)\s+(?:are|is|were|was)?\s*(?:still\s+)?(?:failing|failed|broken)\b/i,
+  /\b(?:tests?|checks?|specs?|build|typecheck|tsc|lint|linting)\s+(?:(?:are|is|remain|remains)\s+(?:still\s+)?(?:failing|failed|broken)|still\s+(?:failing|fails?|broken))\b/i,
   /\b(?:did not|didn't|have not|haven't|could not|couldn't|unable to|cannot|can't)\s+(?:run|execute|verify|complete)\b/i,
   /\b(?:tests?|checks?|verification|lint|typecheck|build)\s+(?:were|was)?\s*skipped\b/i,
   /\bskipped\s+(?:the\s+)?(?:tests?|checks?|verification|lint|typecheck|build)\b/i,

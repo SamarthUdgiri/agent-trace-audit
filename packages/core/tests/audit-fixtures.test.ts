@@ -29,6 +29,7 @@ describe("audit orchestration, bundled fixtures, formatters, and purity", () => 
       cacheReport.findings.some((f) => f.rule === "CACHE_BUST_PREFIX" && f.severity === "critical"),
     ).toBe(true);
     expect(cacheReport.findings.some((f) => f.rule === "RETRY_SPIRAL")).toBe(true);
+    expect(cacheReport.metrics.retrySpiralCount).toBe(1);
     expect(cacheReport.metrics.estimatedApiCostUsd).not.toBeNull();
     expect(cacheReport.metrics.effectiveInputMultiplier).not.toBeNull();
     expect(cacheReport.costCaveats.join("\n")).toContain(

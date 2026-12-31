@@ -1,4 +1,5 @@
 import { sanitizePath } from "../redact.js";
+import { extractToolOutcomeStatus } from "../rules/classify.js";
 import type {
   NormalizedUsage,
   ParseWarning,
@@ -16,7 +17,7 @@ import {
   buildSubagentWarning,
   extractRawCommand,
   extractTargetPaths,
-  inferOutcomeStatus,
+  extractTextFromContent,
   inferToolKind,
   isRecord,
   TraceParseError,
@@ -220,10 +221,22 @@ export const geminiCliAdapter: TraceAdapter = {
           const exitCode = extractGeminiExitCode(rawCall);
           const durationMs = asNumber(rawCall.durationMs) ?? asNumber(rawCall.duration_ms);
           const snippetSource = rawCall.resultDisplay ?? rawCall.result ?? rawCall.error;
+          const rawParts: string[] = [];
+          const primaryText = extractTextFromContent(snippetSource);
+          if (primaryText.length > 0) {
+            rawParts.push(primaryText);
+          }
+          if (rawCall.resultDisplay !== undefined && rawCall.result !== undefined) {
+            const resultText = extractTextFromContent(rawCall.result);
+            if (resultText.length > 0) {
+              rawParts.push(resultText);
+            }
+          }
+          const rawOutput = rawParts.join("\n");
 
           toolOutcomes.push({
             invocationId: id,
-            status: inferOutcomeStatus(exitCode, isError),
+            status: extractToolOutcomeStatus({ exitCode, isError, rawOutput }),
             exitCode,
             isError,
             durationMs,

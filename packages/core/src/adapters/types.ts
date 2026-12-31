@@ -1,11 +1,5 @@
 import { redactSecrets, sanitizePath, truncateSnippet } from "../redact.js";
-import type {
-  AgentFormat,
-  ParseWarning,
-  ToolKind,
-  ToolOutcomeStatus,
-  TraceSession,
-} from "../schema.js";
+import type { AgentFormat, ParseWarning, ToolKind, TraceSession } from "../schema.js";
 
 export class TraceParseError extends Error {
   readonly format?: AgentFormat;
@@ -201,17 +195,7 @@ export function extractTargetPaths(input: unknown, rawCwd?: string): string[] {
   return normalized;
 }
 
-export function inferOutcomeStatus(exitCode?: number, isError?: boolean): ToolOutcomeStatus {
-  if (isError === true) {
-    return "fail";
-  }
-  if (exitCode !== undefined) {
-    return exitCode === 0 ? "pass" : "fail";
-  }
-  return "unknown";
-}
-
-function extractTextFromContent(content: unknown): string {
+export function extractTextFromContent(content: unknown): string {
   if (typeof content === "string") {
     return content;
   }

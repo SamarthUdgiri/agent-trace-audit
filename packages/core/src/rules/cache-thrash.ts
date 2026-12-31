@@ -406,39 +406,46 @@ export function evaluateCacheAndLoops(session: TraceSession): CacheAndLoopEvalua
     consecutiveFails = [];
   };
 
+  const flushIdenticalCmdEntry = (cmd: string, records: FailRecord[]): void => {
+    if (records.length >= 3) {
+      const allAlreadyReported = records.every((r) =>
+        reportedSpiralInvocationIds.has(r.invocationId),
+      );
+      if (!allAlreadyReported) {
+        retrySpiralCount += 1;
+        const lastFail = records[records.length - 1]!;
+        const relatedTurns = Array.from(new Set(records.map((r) => r.turnIndex)));
+        for (const rec of records) {
+          reportedSpiralInvocationIds.add(rec.invocationId);
+        }
+        const evidence: string[] = [
+          formatEvidence(`Repeated failing command (${records.length}x): ${cmd}`),
+        ];
+        if (lastFail.snippet) {
+          evidence.push(formatEvidence(`Output: ${lastFail.snippet}`));
+        }
+        findings.push({
+          id: nextId("retry-spiral"),
+          rule: "RETRY_SPIRAL",
+          engine: "cache",
+          severity: "warning",
+          turnIndex: lastFail.turnIndex,
+          relatedTurnIndices: relatedTurns,
+          title: formatEvidence(
+            `Retry spiral: identical command failed ${records.length} times without an edit`,
+          ),
+          detail: formatEvidence(
+            `Command ran and failed ${records.length} times without an intervening code edit (turns ${relatedTurns.join(", ")}).`,
+          ),
+          evidence,
+        });
+      }
+    }
+  };
+
   const flushIdenticalCmdFails = (): void => {
     for (const [cmd, records] of identicalCmdFails.entries()) {
-      if (records.length >= 3) {
-        const allAlreadyReported = records.every((r) =>
-          reportedSpiralInvocationIds.has(r.invocationId),
-        );
-        if (!allAlreadyReported) {
-          retrySpiralCount += 1;
-          const lastFail = records[records.length - 1]!;
-          const relatedTurns = Array.from(new Set(records.map((r) => r.turnIndex)));
-          const evidence: string[] = [
-            formatEvidence(`Repeated failing command (${records.length}x): ${cmd}`),
-          ];
-          if (lastFail.snippet) {
-            evidence.push(formatEvidence(`Output: ${lastFail.snippet}`));
-          }
-          findings.push({
-            id: nextId("retry-spiral"),
-            rule: "RETRY_SPIRAL",
-            engine: "cache",
-            severity: "warning",
-            turnIndex: lastFail.turnIndex,
-            relatedTurnIndices: relatedTurns,
-            title: formatEvidence(
-              `Retry spiral: identical command failed ${records.length} times without an edit`,
-            ),
-            detail: formatEvidence(
-              `Command ran and failed ${records.length} times without an intervening code edit (turns ${relatedTurns.join(", ")}).`,
-            ),
-            evidence,
-          });
-        }
-      }
+      flushIdenticalCmdEntry(cmd, records);
     }
     identicalCmdFails.clear();
   };
@@ -476,8 +483,13 @@ export function evaluateCacheAndLoops(session: TraceSession): CacheAndLoopEvalua
       if (outcome) {
         seenOutcomeIdsInTurn.add(inv.id);
       }
+      const status = resolveOutcomeStatus(outcome);
 
-      if (classified.isCodeMutation || inv.kind === "edit") {
+      if (status !== "fail") {
+        flushConsecutiveFails();
+      }
+
+      if (status !== "fail" && (classified.isCodeMutation || inv.kind === "edit")) {
         flushIdenticalCmdFails();
         for (const p of extractEffectiveMutationPaths(inv)) {
           const norm = sanitizePath(p);
@@ -498,7 +510,6 @@ export function evaluateCacheAndLoops(session: TraceSession): CacheAndLoopEvalua
         }
       }
 
-      const status = resolveOutcomeStatus(outcome);
       if (status === "fail") {
         const label = inv.rawCommand ? `${inv.name}: ${inv.rawCommand}` : inv.name;
         const rec: FailRecord = {
@@ -515,8 +526,20 @@ export function evaluateCacheAndLoops(session: TraceSession): CacheAndLoopEvalua
           list.push(rec);
           identicalCmdFails.set(normCmd, list);
         }
-      } else {
-        flushConsecutiveFails();
+      } else if (
+        status === "pass" &&
+        inv.kind === "shell" &&
+        inv.rawCommand &&
+        inv.rawCommand.trim().length > 0
+      ) {
+        const normCmd = normalizeCommand(inv.rawCommand);
+        const existing = identicalCmdFails.get(normCmd);
+        if (existing) {
+          if (existing.length >= 3) {
+            flushIdenticalCmdEntry(normCmd, existing);
+          }
+          identicalCmdFails.delete(normCmd);
+        }
       }
     }
 

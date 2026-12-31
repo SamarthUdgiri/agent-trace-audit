@@ -702,4 +702,119 @@ describe("trace adapters and auto-detection", () => {
     expect(session.parseWarnings).toEqual([]);
     expect(session.turns).toHaveLength(1);
   });
+
+  test("extracts outcome status before snippet truncation across Claude Code, Codex CLI, and Gemini CLI", async () => {
+    const longOutputWithExitZero = `${"x".repeat(300)}\nExit code: 0`;
+
+    // (a) Claude Code: marker past char 240 produces identical status: "pass" with includeSnippets false and true
+    const claudeLines = [
+      JSON.stringify({
+        type: "assistant",
+        sessionId: "claude-long-1",
+        timestamp: "2026-12-31T20:00:00.000Z",
+        message: {
+          role: "assistant",
+          model: "claude-sonnet-4-6",
+          content: [
+            { type: "tool_use", id: "tu_long", name: "Bash", input: { command: "vitest run" } },
+          ],
+        },
+      }),
+      JSON.stringify({
+        type: "user",
+        sessionId: "claude-long-1",
+        timestamp: "2026-12-31T20:00:02.000Z",
+        message: {
+          role: "user",
+          content: [
+            {
+              type: "tool_result",
+              tool_use_id: "tu_long",
+              is_error: false,
+              content: longOutputWithExitZero,
+            },
+          ],
+        },
+      }),
+    ].join("\n");
+
+    const claudeShort = await parseTrace(claudeLines, { includeSnippets: false });
+    const claudeLong = await parseTrace(claudeLines, { includeSnippets: true });
+    expect(claudeShort.turns[0]?.toolOutcomes[0]?.status).toBe("pass");
+    expect(claudeLong.turns[0]?.toolOutcomes[0]?.status).toBe("pass");
+    expect(claudeShort.turns[0]?.toolOutcomes[0]?.redactedSnippet?.length).toBeLessThanOrEqual(240);
+
+    // (b) Codex CLI: "Process exited with code 0" past char 240 -> "pass"
+    const codexLines = [
+      JSON.stringify({
+        type: "session_meta",
+        timestamp: "2026-12-31T20:01:00.000Z",
+        payload: { id: "codex-long-1", model: "gpt-5.3-codex" },
+      }),
+      JSON.stringify({
+        type: "response_item",
+        timestamp: "2026-12-31T20:01:01.000Z",
+        payload: {
+          type: "function_call",
+          call_id: "c_long",
+          name: "exec_command",
+          arguments: JSON.stringify({ cmd: "npm test" }),
+        },
+      }),
+      JSON.stringify({
+        type: "response_item",
+        timestamp: "2026-12-31T20:01:02.000Z",
+        payload: {
+          type: "function_call_output",
+          call_id: "c_long",
+          output: `${"x".repeat(300)}\nProcess exited with code 0`,
+        },
+      }),
+    ].join("\n");
+
+    const codexSession = await parseTrace(codexLines, { includeSnippets: false });
+    expect(codexSession.turns[0]?.toolOutcomes[0]?.status).toBe("pass");
+
+    // (c) Gemini CLI: resultDisplay without marker + result containing "Exit Code: 0" -> "pass"
+    const geminiJson = JSON.stringify({
+      sessionId: "gem-long-1",
+      messages: [
+        {
+          type: "gemini",
+          model: "gemini-2.5-pro",
+          timestamp: "2026-12-31T20:02:00.000Z",
+          content: "Ran tests.",
+          toolCalls: [
+            {
+              id: "g_long",
+              name: "run_shell_command",
+              args: { command: "vitest run" },
+              status: "success",
+              resultDisplay: "Test run finished.",
+              result: [
+                {
+                  functionResponse: {
+                    response: {
+                      output: `${"x".repeat(300)}\nExit Code: 0`,
+                    },
+                  },
+                },
+              ],
+            },
+            {
+              id: "g_ambig",
+              name: "run_shell_command",
+              args: { command: "vitest run" },
+              status: "success",
+              resultDisplay: "Completed without exit code marker.",
+            },
+          ],
+        },
+      ],
+    });
+
+    const geminiSession = await parseTrace(geminiJson, { includeSnippets: false });
+    expect(geminiSession.turns[0]?.toolOutcomes[0]?.status).toBe("pass");
+    expect(geminiSession.turns[0]?.toolOutcomes[1]?.status).toBe("unknown");
+  });
 });

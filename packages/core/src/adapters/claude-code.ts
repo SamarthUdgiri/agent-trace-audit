@@ -1,4 +1,5 @@
 import { sanitizePath } from "../redact.js";
+import { extractToolOutcomeStatus } from "../rules/classify.js";
 import type {
   NormalizedUsage,
   ParseWarning,
@@ -16,7 +17,7 @@ import {
   buildSubagentWarning,
   extractRawCommand,
   extractTargetPaths,
-  inferOutcomeStatus,
+  extractTextFromContent,
   inferToolKind,
   isRecord,
   TraceParseError,
@@ -312,9 +313,10 @@ export const claudeCodeAdapter: TraceAdapter = {
             const isError = asBoolean(block.is_error);
             const exitCode = asNumber(block.exitCode) ?? asNumber(block.exit_code);
             const durationMs = asNumber(block.durationMs) ?? asNumber(block.duration_ms);
+            const rawOutput = extractTextFromContent(block.content);
             const outcome: ToolOutcome = {
               invocationId: toolUseId,
-              status: inferOutcomeStatus(exitCode, isError),
+              status: extractToolOutcomeStatus({ exitCode, isError, rawOutput }),
               exitCode,
               isError,
               durationMs,
