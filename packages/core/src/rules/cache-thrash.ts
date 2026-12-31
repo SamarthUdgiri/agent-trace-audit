@@ -102,7 +102,7 @@ export function evaluateCacheAndLoops(session: TraceSession): CacheAndLoopEvalua
     return `${prefix}-${findingSeq}`;
   };
 
-  let cacheBustCount = 0;
+  const cacheBustTurns = new Set<number>();
   let retrySpiralCount = 0;
 
   // --- Pass 1: Inter-turn gaps, cache busts (TTL / prefix / compaction), and model switches ---
@@ -153,7 +153,7 @@ export function evaluateCacheAndLoops(session: TraceSession): CacheAndLoopEvalua
 
         if (gapMs >= ttlThresholdMs && readDropRatio > 0.4 && hasSpike) {
           emittedCacheBust = true;
-          cacheBustCount += 1;
+          cacheBustTurns.add(turn.index);
           const tierLabel = uses1hTier ? "1h" : "5m";
           const dropPct = Math.round(readDropRatio * 100);
           findings.push({
@@ -196,7 +196,7 @@ export function evaluateCacheAndLoops(session: TraceSession): CacheAndLoopEvalua
           meetsSurge;
 
         if (isExplicitCompaction || shortGapDrop) {
-          cacheBustCount += 1;
+          cacheBustTurns.add(turn.index);
           const severity = surge.tokens >= CRITICAL_SURGE_TOKENS ? "critical" : "warning";
           const related = new Set<number>([turn.index]);
           if (prevUsageTurn) {
@@ -282,7 +282,9 @@ export function evaluateCacheAndLoops(session: TraceSession): CacheAndLoopEvalua
           (prevAssistantCacheRead - turn.usage.cacheRead) / prevAssistantCacheRead > 0.4;
 
         const severity = droppedCache ? "warning" : "info";
-        cacheBustCount += 1;
+        if (droppedCache) {
+          cacheBustTurns.add(turn.index);
+        }
 
         const evidence = [formatEvidence(`Model changed: ${prevAssistantModel} -> ${currModel}`)];
         if (droppedCache && prevAssistantCacheRead !== undefined && turn.usage) {
@@ -326,7 +328,7 @@ export function evaluateCacheAndLoops(session: TraceSession): CacheAndLoopEvalua
 
   // Handle trailing compaction event with no subsequent usage turn
   if (pendingCompactionTurn) {
-    cacheBustCount += 1;
+    cacheBustTurns.add(pendingCompactionTurn.index);
     findings.push({
       id: nextId("cache-bust-prefix"),
       rule: "CACHE_BUST_PREFIX",
@@ -545,7 +547,7 @@ export function evaluateCacheAndLoops(session: TraceSession): CacheAndLoopEvalua
 
   return {
     findings,
-    cacheBustCount,
+    cacheBustCount: cacheBustTurns.size,
     retrySpiralCount,
     turnGapsMs,
   };

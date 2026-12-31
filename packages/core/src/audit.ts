@@ -2,7 +2,11 @@ import { parseTrace, parseTraceStream } from "./adapters/index.js";
 import { computePricedMetrics } from "./pricing.js";
 import { redactSecrets, truncateSnippet } from "./redact.js";
 import { evaluateCacheAndLoops } from "./rules/cache-thrash.js";
-import { classifyToolInvocation, extractToolOutcomeStatus } from "./rules/classify.js";
+import {
+  classifyToolInvocation,
+  compileVerifyPatterns,
+  extractToolOutcomeStatus,
+} from "./rules/classify.js";
 import { evaluateVerification } from "./rules/fake-done.js";
 import type {
   AuditOptions,
@@ -17,19 +21,6 @@ import type {
 
 const SUBSCRIPTION_DISCLAIMER =
   "On flat-rate subscriptions, marginal cost is $0; estimatedApiCostUsd is an API-equivalent estimate, not money spent, and covers only the scanned window.";
-
-function compileVerifyPatterns(patterns?: string[]): RegExp[] {
-  if (!patterns || patterns.length === 0) {
-    return [];
-  }
-  const compiled: RegExp[] = [];
-  for (const raw of patterns) {
-    if (raw.trim().length > 0) {
-      compiled.push(new RegExp(raw));
-    }
-  }
-  return compiled;
-}
 
 function buildCostCaveats(session: TraceSession, unpricedModels: string[]): string[] {
   const caveats: string[] = [];
@@ -56,9 +47,10 @@ function buildCostCaveats(session: TraceSession, unpricedModels: string[]): stri
 }
 
 export function auditSession(session: TraceSession, options?: AuditOptions): AuditReport {
+  const extraVerifyPatterns = compileVerifyPatterns(options?.verifyPatterns);
   const verifyEval = evaluateVerification(session, {
     strictDocs: options?.strictDocs,
-    verifyPatterns: options?.verifyPatterns,
+    compiledVerifyPatterns: extraVerifyPatterns,
   });
   const cacheEval = evaluateCacheAndLoops(session);
   const priced = computePricedMetrics(session.turns);
@@ -77,8 +69,6 @@ export function auditSession(session: TraceSession, options?: AuditOptions): Aud
       outcomeById.set(outcome.invocationId, outcome);
     }
   }
-
-  const extraVerifyPatterns = compileVerifyPatterns(options?.verifyPatterns);
 
   let totalInput = 0;
   let uncachedInput = 0;

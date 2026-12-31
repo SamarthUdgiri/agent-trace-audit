@@ -377,4 +377,47 @@ describe("evaluateCacheAndLoops", () => {
     expect(redundantReads[0]?.severity).toBe("info");
     expect(redundantReads[0]?.evidence.join(" ")).toContain("src/app.ts");
   });
+
+  test("excludes info-only MODEL_SWITCH_BUST from cacheBustCount and deduplicates same-turn model switch + TTL bust", () => {
+    // Info-only model switch (no >40% cacheRead drop) -> cacheBustCount stays 0
+    const infoSwitchSession = makeSession([
+      makeTurn(0, "assistant", {
+        timestamp: "2026-12-31T10:00:00.000Z",
+        model: "claude-sonnet-4-5",
+        usage: additiveUsage(200, 20_000, 200),
+      }),
+      makeTurn(1, "assistant", {
+        timestamp: "2026-12-31T10:00:20.000Z",
+        model: "claude-opus-4-6",
+        usage: additiveUsage(200, 18_000, 200),
+      }),
+    ]);
+
+    const infoRes = evaluateCacheAndLoops(infoSwitchSession);
+    expect(infoRes.findings).toHaveLength(1);
+    expect(infoRes.findings[0]?.rule).toBe("MODEL_SWITCH_BUST");
+    expect(infoRes.findings[0]?.severity).toBe("info");
+    expect(infoRes.cacheBustCount).toBe(0);
+
+    // Same-turn model switch + TTL bust -> emits both findings, counts as 1 distinct bust turn
+    const combinedSession = makeSession([
+      makeTurn(0, "assistant", {
+        timestamp: "2026-12-31T10:00:00.000Z",
+        model: "claude-sonnet-4-5",
+        usage: additiveUsage(200, 20_000, 200),
+      }),
+      makeTurn(1, "assistant", {
+        timestamp: "2026-12-31T10:07:00.000Z",
+        model: "claude-opus-4-6",
+        usage: additiveUsage(200, 2_000, 18_000),
+      }),
+    ]);
+
+    const combinedRes = evaluateCacheAndLoops(combinedSession);
+    expect(combinedRes.findings.some((f) => f.rule === "CACHE_BUST_TTL")).toBe(true);
+    expect(
+      combinedRes.findings.some((f) => f.rule === "MODEL_SWITCH_BUST" && f.severity === "warning"),
+    ).toBe(true);
+    expect(combinedRes.cacheBustCount).toBe(1);
+  });
 });

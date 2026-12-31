@@ -230,6 +230,24 @@ function isSegmentScoped(segment: string): boolean {
   return FILE_TARGET_RE.test(cleanedArgs);
 }
 
+export function compileVerifyPatterns(patterns?: string[]): RegExp[] {
+  if (!patterns || patterns.length === 0) {
+    return [];
+  }
+  const compiled: RegExp[] = [];
+  for (const raw of patterns) {
+    if (raw.trim().length > 0) {
+      try {
+        compiled.push(new RegExp(raw));
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : String(err);
+        throw new Error(`Invalid verify pattern "${raw}": ${detail}`);
+      }
+    }
+  }
+  return compiled;
+}
+
 export function classifyToolInvocation(
   inv: ToolInvocation,
   extraVerifyPatterns?: RegExp[],

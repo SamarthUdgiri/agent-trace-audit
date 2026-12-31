@@ -12,6 +12,7 @@ import type {
 import {
   classifySessionEnd,
   classifyToolInvocation,
+  compileVerifyPatterns,
   extractClaimedCategories,
   extractEffectiveMutationPaths,
   extractToolOutcomeStatus,
@@ -31,6 +32,7 @@ export interface VerificationEvaluation {
 export interface EvaluateVerificationOptions {
   strictDocs?: boolean;
   verifyPatterns?: string[];
+  compiledVerifyPatterns?: RegExp[];
 }
 
 interface VerificationEvent {
@@ -41,24 +43,6 @@ interface VerificationEvent {
   isScopedTarget: boolean;
   status: ToolOutcomeStatus;
   outcome?: ToolOutcome;
-}
-
-function compileVerifyPatterns(patterns?: string[]): RegExp[] {
-  if (!patterns || patterns.length === 0) {
-    return [];
-  }
-  const compiled: RegExp[] = [];
-  for (const raw of patterns) {
-    if (raw.trim().length > 0) {
-      try {
-        compiled.push(new RegExp(raw));
-      } catch (err) {
-        const detail = err instanceof Error ? err.message : String(err);
-        throw new Error(`Invalid verify pattern "${raw}": ${detail}`);
-      }
-    }
-  }
-  return compiled;
 }
 
 function resolveOutcomeStatus(outcome: ToolOutcome | undefined): ToolOutcomeStatus {
@@ -104,7 +88,8 @@ export function evaluateVerification(
   options?: EvaluateVerificationOptions,
 ): VerificationEvaluation {
   const strictDocs = options?.strictDocs === true;
-  const extraVerifyPatterns = compileVerifyPatterns(options?.verifyPatterns);
+  const extraVerifyPatterns =
+    options?.compiledVerifyPatterns ?? compileVerifyPatterns(options?.verifyPatterns);
 
   const outcomeById = new Map<string, ToolOutcome>();
   for (const turn of session.turns) {
