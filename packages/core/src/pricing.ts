@@ -12,8 +12,15 @@ export interface ModelPricing {
 
 export const MODEL_PRICING: Record<string, ModelPricing> = {
   "claude-opus-4-6": {
-    inputPerMillionUsd: 15,
-    outputPerMillionUsd: 75,
+    inputPerMillionUsd: 5,
+    outputPerMillionUsd: 25,
+    cacheReadMultiplier: 0.1,
+    cacheWrite5mMultiplier: 1.25,
+    cacheWrite1hMultiplier: 2.0,
+  },
+  "claude-opus-4-5": {
+    inputPerMillionUsd: 5,
+    outputPerMillionUsd: 25,
     cacheReadMultiplier: 0.1,
     cacheWrite5mMultiplier: 1.25,
     cacheWrite1hMultiplier: 2.0,
@@ -102,6 +109,13 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
     cacheWrite5mMultiplier: 1.0,
     cacheWrite1hMultiplier: 1.0,
   },
+  "gpt-5-nano": {
+    inputPerMillionUsd: 0.05,
+    outputPerMillionUsd: 0.4,
+    cacheReadMultiplier: 0.1,
+    cacheWrite5mMultiplier: 1.0,
+    cacheWrite1hMultiplier: 1.0,
+  },
   o3: {
     inputPerMillionUsd: 2,
     outputPerMillionUsd: 8,
@@ -137,9 +151,23 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
     cacheWrite5mMultiplier: 1.0,
     cacheWrite1hMultiplier: 1.0,
   },
+  "gpt-4.1-nano": {
+    inputPerMillionUsd: 0.1,
+    outputPerMillionUsd: 0.4,
+    cacheReadMultiplier: 0.25,
+    cacheWrite5mMultiplier: 1.0,
+    cacheWrite1hMultiplier: 1.0,
+  },
   "gpt-4o": {
     inputPerMillionUsd: 2.5,
     outputPerMillionUsd: 10,
+    cacheReadMultiplier: 0.5,
+    cacheWrite5mMultiplier: 1.0,
+    cacheWrite1hMultiplier: 1.0,
+  },
+  "gpt-4o-mini": {
+    inputPerMillionUsd: 0.15,
+    outputPerMillionUsd: 0.6,
     cacheReadMultiplier: 0.5,
     cacheWrite5mMultiplier: 1.0,
     cacheWrite1hMultiplier: 1.0,
@@ -181,10 +209,8 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
   },
 };
 
-const PRICING_KEYS_BY_LENGTH = Object.keys(MODEL_PRICING).sort((a, b) => b.length - a.length);
-
 const PROVIDER_PREFIX_RE = /^(?:anthropic|openai|google|models)\//;
-const VERSION_SUFFIX_RE = /-(?:20\d{6}|latest|preview(?:-\d{2}-\d{2})?|exp(?:-\d{4})?)$/;
+const RELEASE_SUFFIX_RE = /-(?:\d{8}|\d{4}-\d{2}-\d{2}|latest|preview(?:-\d{2}-\d{2})?)$/;
 
 export function lookupModelPricing(modelId: string | undefined): ModelPricing | undefined {
   if (!modelId) {
@@ -201,16 +227,9 @@ export function lookupModelPricing(modelId: string | undefined): ModelPricing | 
     return exact;
   }
 
-  const stripped = normalized.replace(VERSION_SUFFIX_RE, "");
-  const strippedMatch = MODEL_PRICING[stripped];
-  if (strippedMatch) {
-    return strippedMatch;
-  }
-
-  for (const key of PRICING_KEYS_BY_LENGTH) {
-    if (normalized.startsWith(`${key}-`) || normalized.startsWith(`${key}.`)) {
-      return MODEL_PRICING[key];
-    }
+  const stripped = normalized.replace(RELEASE_SUFFIX_RE, "");
+  if (stripped !== normalized) {
+    return MODEL_PRICING[stripped];
   }
 
   return undefined;

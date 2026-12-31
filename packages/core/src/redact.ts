@@ -1,7 +1,9 @@
 const REDACTED = "[REDACTED]";
 
 const PEM_PRIVATE_KEY_RE =
-  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g;
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/g;
+
+const UNTERMINATED_PRIVATE_KEY_RE = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*$/g;
 
 const BEARER_TOKEN_RE = /(\bBearer\s+)[^\s"'`]+/gi;
 
@@ -28,6 +30,7 @@ export function redactSecrets(text: string): string {
 
   return text
     .replace(PEM_PRIVATE_KEY_RE, REDACTED)
+    .replace(UNTERMINATED_PRIVATE_KEY_RE, REDACTED)
     .replace(BEARER_TOKEN_RE, `$1${REDACTED}`)
     .replace(JWT_RE, REDACTED)
     .replace(GITHUB_TOKEN_RE, REDACTED)

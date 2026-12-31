@@ -35,6 +35,38 @@ describe("redactSecrets", () => {
     expect(redacted).toContain("https://api.example.com/hook?");
     expect(redacted).toContain("[REDACTED]");
   });
+
+  test("redacts unterminated PEM private keys and PGP private key blocks", () => {
+    const unterminatedPem =
+      "stderr before key\n-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEAv1234567890truncated";
+    const redactedPem = redactSecrets(unterminatedPem);
+
+    expect(redactedPem).toContain("stderr before key");
+    expect(redactedPem).not.toContain("BEGIN RSA PRIVATE KEY");
+    expect(redactedPem).not.toContain("MIIEpAIBAAKCAQEAv1234567890truncated");
+    expect(redactedPem).toContain("[REDACTED]");
+
+    const pgpBlock = [
+      "before pgp",
+      "-----BEGIN PGP PRIVATE KEY BLOCK-----",
+      "lQOYBGX1234567890secretbody",
+      "-----END PGP PRIVATE KEY BLOCK-----",
+      "after pgp",
+    ].join("\n");
+    const redactedPgp = redactSecrets(pgpBlock);
+
+    expect(redactedPgp).toContain("before pgp");
+    expect(redactedPgp).toContain("after pgp");
+    expect(redactedPgp).not.toContain("lQOYBGX1234567890secretbody");
+    expect(redactedPgp).toContain("[REDACTED]");
+
+    const unterminatedPgp = "prefix\n-----BEGIN PGP PRIVATE KEY BLOCK-----\nlQOYBGX99999truncated";
+    const redactedUnterminatedPgp = redactSecrets(unterminatedPgp);
+
+    expect(redactedUnterminatedPgp).toContain("prefix");
+    expect(redactedUnterminatedPgp).not.toContain("lQOYBGX99999truncated");
+    expect(redactedUnterminatedPgp).toContain("[REDACTED]");
+  });
 });
 
 describe("sanitizePath", () => {
