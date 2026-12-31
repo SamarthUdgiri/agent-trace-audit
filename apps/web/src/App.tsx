@@ -8,7 +8,7 @@ import { TurnEvidenceDrawer } from "./components/TurnEvidenceDrawer.tsx";
 import { VerdictHeader } from "./components/VerdictHeader.tsx";
 import { demoRuntime } from "./lib/demo-runtime";
 
-const AUDIT_DATA_PLACEHOLDER = "__AUDIT_DATA_PLACEHOLDER__";
+const AUDIT_DATA_SENTINEL = ["__AUDIT_DATA", "PLACEHOLDER__"].join("_");
 
 interface InitialBootState {
   isEmbedded: boolean;
@@ -30,7 +30,7 @@ function readEmbeddedReport(): {
     return { found: false, report: null, error: null };
   }
   const raw = (el.textContent ?? "").trim();
-  if (!raw || raw === AUDIT_DATA_PLACEHOLDER) {
+  if (!raw || raw === AUDIT_DATA_SENTINEL) {
     return { found: false, report: null, error: null };
   }
   try {
@@ -124,6 +124,7 @@ export default function App() {
   const [isExportingHtml, setIsExportingHtml] = useState(false);
 
   const drawerRef = useRef<HTMLElement>(null);
+  const scenarioLoadSeqRef = useRef(0);
 
   useEffect(() => {
     if (initial.isEmbedded || __REPORT_MODE__ || !initial.activeScenarioId) {
@@ -161,13 +162,20 @@ export default function App() {
     if (__REPORT_MODE__) {
       return;
     }
+    const seq = ++scenarioLoadSeqRef.current;
     setActiveScenarioId(id);
     setParseError(null);
     try {
       const nextReport = await demoRuntime.loadScenarioReport(id);
+      if (scenarioLoadSeqRef.current !== seq) {
+        return;
+      }
       setReport(nextReport);
       setSelectedTurnIndex(pickInitialTurn(nextReport));
     } catch (err) {
+      if (scenarioLoadSeqRef.current !== seq) {
+        return;
+      }
       setParseError(err instanceof Error ? err.message : "Failed to load demo scenario.");
     }
   }, []);

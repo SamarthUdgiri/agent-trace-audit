@@ -36,7 +36,7 @@ describe("App", () => {
     setEmbeddedAuditData(JSON.stringify(report));
     render(<App />);
 
-    expect(screen.getByTestId("verdict-badge")).toHaveTextContent("FAKE_DONE");
+    expect(screen.getByTestId("verdict-badge")).toHaveTextContent(/^FAKE_DONE$/);
     expect(screen.getByRole("button", { name: /Re-export redacted JSON/i })).toBeInTheDocument();
     expect(screen.queryByTestId("source-picker-bar")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Download HTML Report/i })).not.toBeInTheDocument();
@@ -55,7 +55,7 @@ describe("App", () => {
 
     // Switch to fake-done-unverified
     await user.click(screen.getByTestId("demo-scenario-fake-done-unverified"));
-    expect(await screen.findByTestId("verdict-badge")).toHaveTextContent("FAKE_DONE");
+    expect(await screen.findByTestId("verdict-badge")).toHaveTextContent(/^FAKE_DONE$/);
 
     // Click the first finding to open/update TurnEvidenceDrawer
     const findingButtons = within(screen.getByTestId("findings-list")).getAllByRole("button");
@@ -69,11 +69,11 @@ describe("App", () => {
 
     // Switch to healthy-verified
     await user.click(screen.getByTestId("demo-scenario-healthy-verified"));
-    expect(await screen.findByTestId("verdict-badge")).toHaveTextContent("VERIFIED");
+    expect(await screen.findByTestId("verdict-badge")).toHaveTextContent(/^VERIFIED$/);
 
     // Switch to cache-thrash-50x
     await user.click(screen.getByTestId("demo-scenario-cache-thrash-50x"));
-    expect(await screen.findByTestId("verdict-badge")).toHaveTextContent("VERIFIED");
+    expect(await screen.findByTestId("verdict-badge")).toHaveTextContent(/^VERIFIED$/);
     expect(screen.getByTestId("findings-list")).toHaveTextContent(
       /CACHE_BUST_TTL|CACHE_BUST_PREFIX/,
     );

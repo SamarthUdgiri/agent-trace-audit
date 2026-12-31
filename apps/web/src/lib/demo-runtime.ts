@@ -1,5 +1,6 @@
 import {
   auditTrace,
+  auditTraceStream,
   DEMO_SCENARIOS,
   type AuditReport,
   type DemoScenario,
@@ -35,12 +36,42 @@ async function loadScenarioReport(id: DemoScenarioId): Promise<AuditReport> {
   return report;
 }
 
+async function* streamFileChunksFallback(
+  file: File,
+  onProgress?: (bytesRead: number, totalBytes: number) => void,
+): AsyncIterable<Uint8Array> {
+  const reader = file.stream().getReader();
+  const totalBytes = file.size;
+  let bytesRead = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      bytesRead += value.byteLength;
+      onProgress?.(bytesRead, totalBytes);
+      yield value;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 function parseFileInWorker(
   file: File,
   onProgress?: (bytesRead: number, totalBytes: number) => void,
 ): Promise<AuditReport> {
   if (typeof Worker === "undefined") {
-    return file.text().then((raw) => auditTrace(raw, { sourceLabel: file.name }));
+    if (typeof file.stream === "function") {
+      return auditTraceStream(streamFileChunksFallback(file, onProgress), {
+        sourceLabel: file.name,
+      });
+    }
+    return file.text().then((raw) => {
+      onProgress?.(file.size, file.size);
+      return auditTrace(raw, { sourceLabel: file.name });
+    });
   }
 
   return new Promise<AuditReport>((resolve, reject) => {
@@ -80,7 +111,15 @@ function parseFileInWorker(
       file,
       options: { sourceLabel: file.name },
     };
-    worker.postMessage(request);
+
+    try {
+      worker.postMessage(request);
+    } catch (err) {
+      cleanup();
+      reject(
+        err instanceof Error ? err : new Error("Failed to send trace file to parser Web Worker."),
+      );
+    }
   });
 }
 

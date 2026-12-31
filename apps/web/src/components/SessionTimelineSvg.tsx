@@ -49,6 +49,7 @@ export function SessionTimelineSvg({
   onSelectTurn,
 }: SessionTimelineSvgProps) {
   const [hoveredTurnIndex, setHoveredTurnIndex] = useState<number | null>(null);
+  const [focusedTurnIndex, setFocusedTurnIndex] = useState<number | null>(null);
 
   const findingsByTurn = useMemo(() => {
     const map = new Map<number, AuditFinding[]>();
@@ -74,7 +75,7 @@ export function SessionTimelineSvg({
     return max > 0 ? max : 1;
   }, [timeline]);
 
-  const activeTurnIndex = hoveredTurnIndex ?? selectedTurnIndex;
+  const activeTurnIndex = hoveredTurnIndex ?? focusedTurnIndex ?? selectedTurnIndex;
   const activeEntry = useMemo(
     () => timeline.find((t) => t.turnIndex === activeTurnIndex) ?? null,
     [timeline, activeTurnIndex],
@@ -237,6 +238,7 @@ export function SessionTimelineSvg({
               const bustTags = getBustTagsForTurn(entry, findingsByTurn);
               const isSelected = selectedTurnIndex === entry.turnIndex;
               const isHovered = hoveredTurnIndex === entry.turnIndex;
+              const isFocused = focusedTurnIndex === entry.turnIndex;
 
               const hasEdit = entry.editPaths.length > 0;
               const hasPass = entry.verifications.some((v) => v.status === "pass");
@@ -251,8 +253,12 @@ export function SessionTimelineSvg({
                 <g
                   key={entry.turnIndex}
                   data-testid={`timeline-turn-${entry.turnIndex}`}
-                  className="cursor-pointer"
+                  className="cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-slate-900"
                   onMouseEnter={() => setHoveredTurnIndex(entry.turnIndex)}
+                  onFocus={() => setFocusedTurnIndex(entry.turnIndex)}
+                  onBlur={() =>
+                    setFocusedTurnIndex((curr) => (curr === entry.turnIndex ? null : curr))
+                  }
                   onClick={() => onSelectTurn(entry.turnIndex)}
                   role="button"
                   tabIndex={0}
@@ -273,12 +279,12 @@ export function SessionTimelineSvg({
                     fill={
                       isSelected
                         ? "rgba(15, 23, 42, 0.08)"
-                        : isHovered
+                        : isHovered || isFocused
                           ? "rgba(15, 23, 42, 0.04)"
                           : "transparent"
                     }
-                    stroke={isSelected ? "#334155" : "none"}
-                    strokeWidth={isSelected ? 1 : 0}
+                    stroke={isFocused ? "#0f172a" : isSelected ? "#334155" : "none"}
+                    strokeWidth={isFocused ? 2 : isSelected ? 1 : 0}
                     rx={3}
                   />
 

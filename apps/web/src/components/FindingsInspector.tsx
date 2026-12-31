@@ -75,6 +75,7 @@ export function FindingsInspector({
             <span className="text-slate-500">Sort:</span>
             <button
               type="button"
+              aria-pressed={sortMode === "severity"}
               onClick={() => setSortMode("severity")}
               className={chipClass(sortMode === "severity")}
             >
@@ -82,6 +83,7 @@ export function FindingsInspector({
             </button>
             <button
               type="button"
+              aria-pressed={sortMode === "turn"}
               onClick={() => setSortMode("turn")}
               className={chipClass(sortMode === "turn")}
             >
@@ -93,6 +95,7 @@ export function FindingsInspector({
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <button
             type="button"
+            aria-pressed={engineFilter === "all" && severityFilter === "all"}
             onClick={() => {
               setEngineFilter("all");
               setSeverityFilter("all");
@@ -103,6 +106,7 @@ export function FindingsInspector({
           </button>
           <button
             type="button"
+            aria-pressed={engineFilter === "verification"}
             onClick={() =>
               setEngineFilter(engineFilter === "verification" ? "all" : "verification")
             }
@@ -112,16 +116,18 @@ export function FindingsInspector({
           </button>
           <button
             type="button"
+            aria-pressed={engineFilter === "cache"}
             onClick={() => setEngineFilter(engineFilter === "cache" ? "all" : "cache")}
             className={chipClass(engineFilter === "cache")}
           >
-            Cache &amp; Loops
+            Cache & Loops
           </button>
 
           <span className="mx-1 h-4 w-px bg-slate-200" aria-hidden="true" />
 
           <button
             type="button"
+            aria-pressed={severityFilter === "critical"}
             onClick={() => setSeverityFilter(severityFilter === "critical" ? "all" : "critical")}
             className={chipClass(severityFilter === "critical")}
           >
@@ -129,6 +135,7 @@ export function FindingsInspector({
           </button>
           <button
             type="button"
+            aria-pressed={severityFilter === "warning"}
             onClick={() => setSeverityFilter(severityFilter === "warning" ? "all" : "warning")}
             className={chipClass(severityFilter === "warning")}
           >
@@ -136,6 +143,7 @@ export function FindingsInspector({
           </button>
           <button
             type="button"
+            aria-pressed={severityFilter === "info"}
             onClick={() => setSeverityFilter(severityFilter === "info" ? "all" : "info")}
             className={chipClass(severityFilter === "info")}
           >
