@@ -1,0 +1,11 @@
+{
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/dist-report/**",
+    "skills/*/scripts/audit.mjs",
+    "playwright-report/**",
+    "test-results/**",
+    ".superpowers/**",
+    "docs/**"
+  ]
+}

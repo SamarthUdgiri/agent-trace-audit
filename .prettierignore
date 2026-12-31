@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-report/
+coverage/
+playwright-report/
+test-results/
+.superpowers/
+docs/superpowers/
+skills/*/scripts/audit.mjs
+package-lock.json

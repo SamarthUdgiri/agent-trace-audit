@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-report/
+coverage/
+playwright-report/
+test-results/
+.superpowers/
+.wrangler/
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+.env
+.env.*
