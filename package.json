@@ -12,7 +12,8 @@
   ],
   "scripts": {
     "prepare": "husky",
-    "build": "npm run build --workspaces --if-present",
+    "build:report": "npm run build:report -w @agent-trace-audit/web",
+    "build": "npm run build:report -w @agent-trace-audit/web && npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "lint": "eslint .",
