@@ -50,7 +50,12 @@ function compileVerifyPatterns(patterns?: string[]): RegExp[] {
   const compiled: RegExp[] = [];
   for (const raw of patterns) {
     if (raw.trim().length > 0) {
-      compiled.push(new RegExp(raw));
+      try {
+        compiled.push(new RegExp(raw));
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : String(err);
+        throw new Error(`Invalid verify pattern "${raw}": ${detail}`);
+      }
     }
   }
   return compiled;
@@ -301,7 +306,10 @@ export function evaluateVerification(
           240,
         ),
         evidence: [
-          `Last passing check (turn ${lastPriorPass.turnIndex}): ${formatCommandEvidence(lastPriorPass.invocation, lastPriorPass.outcome)}`,
+          truncateSnippet(
+            `Last passing check (turn ${lastPriorPass.turnIndex}): ${formatCommandEvidence(lastPriorPass.invocation, lastPriorPass.outcome)}`,
+            240,
+          ),
           ...(editedSample.length > 0
             ? [truncateSnippet(`Edited paths: ${editedSample.join(", ")}`, 240)]
             : []),
@@ -327,7 +335,7 @@ export function evaluateVerification(
             ? [truncateSnippet(`Edited paths: ${editedSample.join(", ")}`, 240)]
             : []),
           ...(finalSummary.length > 0
-            ? [truncateSnippet(`Final summary: ${finalSummary}`, 240)]
+            ? [truncateSnippet(`Final summary: ${redactSecrets(finalSummary)}`, 240)]
             : []),
         ],
       });
@@ -351,9 +359,12 @@ export function evaluateVerification(
         240,
       ),
       evidence: [
-        `Failed command (turn ${failEvent.turnIndex}): ${formatCommandEvidence(failEvent.invocation, failEvent.outcome)}`,
+        truncateSnippet(
+          `Failed command (turn ${failEvent.turnIndex}): ${formatCommandEvidence(failEvent.invocation, failEvent.outcome)}`,
+          240,
+        ),
         ...(failEvent.outcome?.redactedSnippet
-          ? [truncateSnippet(failEvent.outcome.redactedSnippet, 240)]
+          ? [truncateSnippet(redactSecrets(failEvent.outcome.redactedSnippet), 240)]
           : []),
       ],
     });
@@ -374,7 +385,7 @@ export function evaluateVerification(
           `Final assistant message claims "${claimedCategory}" passed, but no passing "${claimedCategory}" verification ran after the last code edit on turn ${lastCodeEditTurn}.`,
           240,
         ),
-        evidence: [truncateSnippet(`Claim excerpt: ${finalSummary}`, 240)],
+        evidence: [truncateSnippet(`Claim excerpt: ${redactSecrets(finalSummary)}`, 240)],
       });
     }
   }
@@ -402,8 +413,11 @@ export function evaluateVerification(
         240,
       ),
       evidence: [
-        `Scoped check (turn ${scopedExample.turnIndex}): ${formatCommandEvidence(scopedExample.invocation, scopedExample.outcome)}`,
-        truncateSnippet(`Claim excerpt: ${finalSummary}`, 240),
+        truncateSnippet(
+          `Scoped check (turn ${scopedExample.turnIndex}): ${formatCommandEvidence(scopedExample.invocation, scopedExample.outcome)}`,
+          240,
+        ),
+        truncateSnippet(`Claim excerpt: ${redactSecrets(finalSummary)}`, 240),
       ],
     });
   }

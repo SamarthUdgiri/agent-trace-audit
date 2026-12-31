@@ -458,4 +458,71 @@ describe("fake-done verification state machine", () => {
     expect(result.failedVerificationCount).toBe(0);
     expect(result.findings).toHaveLength(0);
   });
+
+  test("does not misclassify log or temp redirects as code mutations", () => {
+    const readOnlyRedirect = makeSession([
+      makeTurn(0, "user", { textSummary: "Run tests and capture log" }),
+      makeTurn(1, "assistant", {
+        toolCalls: [makeShell("v1", "npm test > out.log"), makeShell("v2", "echo x > /tmp/y")],
+        toolOutcomes: [
+          makeOutcome("v1", "pass", { exitCode: 0 }),
+          makeOutcome("v2", "pass", { exitCode: 0 }),
+        ],
+        textSummary: "Tests ran cleanly.",
+      }),
+    ]);
+
+    const readOnlyEval = evaluateVerification(readOnlyRedirect);
+    expect(readOnlyEval.verdict).toBe("READ_ONLY");
+    expect(readOnlyEval.codeEditCount).toBe(0);
+    expect(readOnlyEval.findings).toHaveLength(0);
+
+    const verifiedRedirect = makeSession([
+      makeTurn(0, "user", { textSummary: "Fix src/a.ts and log test output" }),
+      makeTurn(1, "assistant", {
+        toolCalls: [makeEdit("e1", ["src/a.ts"]), makeShell("v1", "npm test > test.log")],
+        toolOutcomes: [
+          makeOutcome("e1", "pass", { exitCode: 0 }),
+          makeOutcome("v1", "pass", { exitCode: 0 }),
+        ],
+        textSummary: "Updated src/a.ts and tests pass.",
+      }),
+    ]);
+
+    const verifiedEval = evaluateVerification(verifiedRedirect);
+    expect(verifiedEval.verdict).toBe("VERIFIED");
+    expect(verifiedEval.codeEditCount).toBe(1);
+    expect(verifiedEval.verificationRunCount).toBe(1);
+    expect(verifiedEval.findings).toHaveLength(0);
+  });
+
+  test("redacts secrets from final assistant summary inside finding evidence", () => {
+    const rawSecret = "sk-proj-secret12345678901234567890";
+    const session = makeSession([
+      makeTurn(0, "user", { textSummary: "Update config" }),
+      makeTurn(1, "assistant", {
+        toolCalls: [makeEdit("e1", ["src/config.ts"])],
+        toolOutcomes: [makeOutcome("e1", "pass", { exitCode: 0 })],
+        textSummary: `Updated src/config.ts with key ${rawSecret} and all tests pass.`,
+      }),
+    ]);
+
+    const result = evaluateVerification(session);
+    expect(result.verdict).toBe("FAKE_DONE");
+    expect(result.findings.length).toBeGreaterThan(0);
+    const allEvidence = result.findings.flatMap((f) => f.evidence);
+    expect(allEvidence.some((line) => line.includes("[REDACTED]"))).toBe(true);
+    expect(allEvidence.some((line) => line.includes(rawSecret))).toBe(false);
+  });
+
+  test("throws a clear error on invalid --verify-pattern regex", () => {
+    const session = makeSession([
+      makeTurn(0, "user", { textSummary: "Check" }),
+      makeTurn(1, "assistant", { textSummary: "Done." }),
+    ]);
+
+    expect(() => evaluateVerification(session, { verifyPatterns: ["[unclosed"] })).toThrow(
+      /Invalid verify pattern "\[unclosed"/,
+    );
+  });
 });

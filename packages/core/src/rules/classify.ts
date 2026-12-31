@@ -44,6 +44,12 @@ const DIRECT_EDIT_TOOLS = new Set([
 
 const DOCS_EXTENSION_RE = /\.(?:md|mdx|txt|rst|adoc)$/i;
 
+const CODE_OR_CONFIG_EXTENSION_RE =
+  /\.(?:ts|tsx|js|jsx|mjs|cjs|mts|cts|py|go|rs|java|kt|rb|php|c|cc|cpp|h|hpp|cs|swift|scala|sql|css|scss|html|vue|svelte|astro|json|jsonc|yaml|yml|toml|xml|sh|ps1|tf)$/i;
+
+const EXCLUDED_REDIRECT_TARGET_RE =
+  /^(?:\/dev\/null|nul|null|\/tmp\/.*|tmp\/.*|out|stdout|stderr)$|\.log$/i;
+
 const SHELL_SPLIT_RE = /(?:\r?\n|&&|\|\||;)/;
 
 const NON_VERIFICATION_PREFIX_RE =
@@ -117,10 +123,20 @@ const GIT_APPLY_RE = /\bgit\s+apply\b/i;
 const PATCH_CMD_RE = /(?:^|[;&|\n]\s*)patch(?:\s|$)/i;
 const TEE_CMD_RE = /(?:^|[;&|\n]\s*)tee\b(?:\s+-[a-zA-Z]+)*\s+["']?([^\s"'|;&]+)["']?/g;
 const REDIRECT_TARGET_RE = /(?:^|[^\d&])>>?\s*["']?([^\s"'|;&]+)["']?/g;
-const NULL_DEVICE_RE = /^(?:\/dev\/null|nul|null)$/i;
 
 function isDocsPath(filePath: string): boolean {
   return DOCS_EXTENSION_RE.test(filePath.trim());
+}
+
+function isMutableShellTarget(target: string): boolean {
+  const cleaned = sanitizePath(target).trim();
+  if (cleaned.length === 0 || cleaned.startsWith("&")) {
+    return false;
+  }
+  if (EXCLUDED_REDIRECT_TARGET_RE.test(cleaned)) {
+    return false;
+  }
+  return CODE_OR_CONFIG_EXTENSION_RE.test(cleaned) || DOCS_EXTENSION_RE.test(cleaned);
 }
 
 function stripLeadingEnvAssignments(segment: string): string {
@@ -136,10 +152,10 @@ function extractShellMutationInfo(command: string): { isMutation: boolean; paths
   let isMutation = false;
 
   if (SED_INPLACE_RE.test(command)) {
-    isMutation = true;
     const tokens = command.trim().split(/\s+/);
     const lastToken = tokens[tokens.length - 1]?.replace(/^["']|["']$/g, "");
-    if (lastToken && !lastToken.startsWith("-") && lastToken.includes(".")) {
+    if (lastToken && !lastToken.startsWith("-") && isMutableShellTarget(lastToken)) {
+      isMutation = true;
       paths.push(sanitizePath(lastToken));
     }
   }
@@ -152,7 +168,7 @@ function extractShellMutationInfo(command: string): { isMutation: boolean; paths
   let teeMatch = TEE_CMD_RE.exec(command);
   while (teeMatch !== null) {
     const target = teeMatch[1]?.trim();
-    if (target && !NULL_DEVICE_RE.test(target)) {
+    if (target && isMutableShellTarget(target)) {
       isMutation = true;
       paths.push(sanitizePath(target));
     }
@@ -164,7 +180,7 @@ function extractShellMutationInfo(command: string): { isMutation: boolean; paths
   let redirMatch = REDIRECT_TARGET_RE.exec(unquotedForRedirect);
   while (redirMatch !== null) {
     const target = redirMatch[1]?.trim();
-    if (target && !target.startsWith("&") && !NULL_DEVICE_RE.test(target)) {
+    if (target && isMutableShellTarget(target)) {
       isMutation = true;
       paths.push(sanitizePath(target));
     }
