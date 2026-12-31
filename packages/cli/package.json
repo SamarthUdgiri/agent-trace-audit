@@ -1,0 +1,22 @@
+{
+  "name": "@agent-trace-audit/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "agent-trace-audit": "./dist/audit.mjs"
+  },
+  "scripts": {
+    "build:cli": "node scripts/bundle.mjs",
+    "build": "npm run build:cli",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@agent-trace-audit/core": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "esbuild": "^0.28.2"
+  }
+}
