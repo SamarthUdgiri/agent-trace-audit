@@ -9,7 +9,7 @@ import {
 import type { WorkerRequest, WorkerResponse } from "../worker-protocol.ts";
 import { buildStandaloneHtml } from "./export-html.ts";
 
-export interface DemoRuntime {
+interface DemoRuntime {
   scenarios: readonly DemoScenario[];
   loadScenarioReport(id: DemoScenarioId): Promise<AuditReport>;
   parseFileInWorker(

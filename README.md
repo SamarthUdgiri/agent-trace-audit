@@ -49,7 +49,7 @@ agent-trace-audit/
 ├── apps/
 │   └── web/           # @agent-trace-audit/web — React 19 + Vite 6 + Tailwind v4 + Web Worker + SVG timeline
 │                      #   dist/ -> Cloudflare Workers Static Assets (strict CSP connect-src 'none')
-│                      #   dist-report/report.html -> <= 350 KB single-file offline report template
+│                      #   dist-report/report.html -> ~272 KB single-file offline report template (<= 350 KB budget)
 ├── skills/
 │   └── agent-trace-audit/
 │       ├── SKILL.md
@@ -59,8 +59,6 @@ agent-trace-audit/
 ```
 
 ## Quick Start
-
-> Status: v1 is currently under active build on `feat/initial-v1`. Commands below reflect the v1 CLI and skill interface.
 
 ```bash
 # Run on one of the 3 bundled synthetic demos (exercises all 3 adapters)

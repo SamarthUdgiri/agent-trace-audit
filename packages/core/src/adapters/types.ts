@@ -211,7 +211,7 @@ export function inferOutcomeStatus(exitCode?: number, isError?: boolean): ToolOu
   return "unknown";
 }
 
-export function extractTextFromContent(content: unknown): string {
+function extractTextFromContent(content: unknown): string {
   if (typeof content === "string") {
     return content;
   }

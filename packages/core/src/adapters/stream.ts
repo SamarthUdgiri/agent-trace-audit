@@ -80,7 +80,7 @@ export async function* splitLinesFromChunks(
   }
 }
 
-export interface PeekedStream {
+interface PeekedStream {
   sampleLines: string[];
   fullTextSample: string;
   replay: AsyncIterable<string>;

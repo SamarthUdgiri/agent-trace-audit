@@ -11,7 +11,7 @@ export interface DiscoveredTrace {
   subagentPaths?: string[];
 }
 
-export interface DiscoverOptions {
+interface DiscoverOptions {
   homeDir?: string;
   format?: AgentFormat;
   limit?: number;
@@ -23,7 +23,7 @@ interface InternalDiscoveredTrace extends DiscoveredTrace {
 
 const CODEX_MAX_DEPTH = 5;
 
-export function resolveHomeDir(homeDir?: string): string {
+function resolveHomeDir(homeDir?: string): string {
   if (homeDir && homeDir.trim().length > 0) {
     return homeDir;
   }

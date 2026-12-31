@@ -6,9 +6,6 @@ import { peekStreamLines, splitLinesFromChunks, splitLinesFromString } from "./s
 import { TraceParseError, type ParseTraceOptions, type TraceAdapter } from "./types.js";
 
 export { TraceParseError, type ParseTraceOptions, type TraceAdapter } from "./types.js";
-export { claudeCodeAdapter } from "./claude-code.js";
-export { codexCliAdapter } from "./codex-cli.js";
-export { geminiCliAdapter } from "./gemini-cli.js";
 
 const ADAPTERS: readonly TraceAdapter[] = [claudeCodeAdapter, codexCliAdapter, geminiCliAdapter];
 

@@ -1,6 +1,6 @@
 import type { AuditOptions, AuditReport } from "@agent-trace-audit/core";
 
-export interface ParseFileWorkerRequest {
+interface ParseFileWorkerRequest {
   type: "parse-file";
   requestId: string;
   file: File;
@@ -9,20 +9,20 @@ export interface ParseFileWorkerRequest {
 
 export type WorkerRequest = ParseFileWorkerRequest;
 
-export interface WorkerProgressResponse {
+interface WorkerProgressResponse {
   type: "progress";
   requestId: string;
   bytesRead: number;
   totalBytes: number;
 }
 
-export interface WorkerResultResponse {
+interface WorkerResultResponse {
   type: "result";
   requestId: string;
   report: AuditReport;
 }
 
-export interface WorkerErrorResponse {
+interface WorkerErrorResponse {
   type: "error";
   requestId: string;
   message: string;

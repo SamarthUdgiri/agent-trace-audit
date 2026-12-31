@@ -1,6 +1,6 @@
 import { serializeSafeJsonForScriptTag, type AuditReport } from "@agent-trace-audit/core";
 
-export const AUDIT_DATA_PLACEHOLDER_TAG =
+const AUDIT_DATA_PLACEHOLDER_TAG =
   '<script id="__AUDIT_DATA__" type="application/json">__AUDIT_DATA_PLACEHOLDER__</script>';
 
 export function renderHtmlReport(report: AuditReport, templateHtml: string): string {
