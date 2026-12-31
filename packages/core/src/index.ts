@@ -24,3 +24,8 @@ export {
   type VerificationEvaluation,
   type EvaluateVerificationOptions,
 } from "./rules/fake-done.js";
+export { evaluateCacheAndLoops, type CacheAndLoopEvaluation } from "./rules/cache-thrash.js";
+export { auditSession, auditTrace, auditTraceStream, buildBatchReport } from "./audit.js";
+export { DEMO_SCENARIOS, type DemoScenario, type DemoScenarioId } from "./fixtures/index.js";
+export { formatAuditMarkdown, formatBatchMarkdown } from "./formatters/markdown.js";
+export { serializeSafeJsonForScriptTag } from "./formatters/html-escape.js";
