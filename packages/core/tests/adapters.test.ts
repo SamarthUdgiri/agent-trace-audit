@@ -534,4 +534,172 @@ describe("trace adapters and auto-detection", () => {
     expect(session.turns[1]?.textSummary).toBe("Verified 🚀 テスト — done.");
     expect(session.turns[1]?.usage?.totalInput).toBe(640);
   });
+
+  test("dedupes Claude Code usage across split assistant blocks sharing message.id while preserving toolCalls", async () => {
+    const lines = [
+      JSON.stringify({
+        type: "assistant",
+        sessionId: "claude-dedupe-1",
+        timestamp: "2026-12-31T17:00:00.000Z",
+        message: {
+          id: "msg_1",
+          role: "assistant",
+          model: "claude-sonnet-4-6",
+          usage: {
+            input_tokens: 100,
+            cache_creation_input_tokens: 1000,
+            cache_read_input_tokens: 5000,
+            output_tokens: 20,
+          },
+          content: [{ type: "text", text: "Let me run the tests." }],
+        },
+      }),
+      JSON.stringify({
+        type: "assistant",
+        sessionId: "claude-dedupe-1",
+        timestamp: "2026-12-31T17:00:01.000Z",
+        message: {
+          id: "msg_1",
+          role: "assistant",
+          model: "claude-sonnet-4-6",
+          usage: {
+            input_tokens: 100,
+            cache_creation_input_tokens: 1000,
+            cache_read_input_tokens: 5000,
+            output_tokens: 65,
+          },
+          content: [
+            {
+              type: "tool_use",
+              id: "tu_split_1",
+              name: "Bash",
+              input: { command: "npm test" },
+            },
+          ],
+        },
+      }),
+      JSON.stringify({
+        type: "user",
+        sessionId: "claude-dedupe-1",
+        timestamp: "2026-12-31T17:00:02.000Z",
+        message: {
+          role: "user",
+          content: [
+            {
+              type: "tool_result",
+              tool_use_id: "tu_split_1",
+              is_error: false,
+              exitCode: 0,
+              content: "PASS",
+            },
+          ],
+        },
+      }),
+    ].join("\n");
+
+    const session = await parseTrace(lines);
+    expect(session.parseWarnings).toEqual([]);
+    expect(session.turns).toHaveLength(1);
+    expect(session.turns[0]?.usage).toEqual({
+      uncachedInput: 100,
+      cacheWrite: 1000,
+      cacheRead: 5000,
+      totalInput: 6100,
+      output: 65,
+      providerAccounting: "additive",
+    });
+    expect(session.turns[0]?.textSummary).toBe("Let me run the tests.");
+    expect(session.turns[0]?.toolCalls.map((t) => t.id)).toEqual(["tu_split_1"]);
+    expect(session.turns[0]?.toolOutcomes[0]?.status).toBe("pass");
+  });
+
+  test("skips consecutive Codex CLI token_count events with unchanged total_token_usage", async () => {
+    const lines = [
+      JSON.stringify({
+        type: "session_meta",
+        timestamp: "2026-12-31T18:00:00.000Z",
+        payload: { id: "codex-dedupe-1", model: "gpt-5.3-codex" },
+      }),
+      JSON.stringify({
+        type: "event_msg",
+        timestamp: "2026-12-31T18:00:01.000Z",
+        payload: {
+          type: "token_count",
+          info: {
+            total_token_usage: {
+              input_tokens: 10000,
+              cached_input_tokens: 8000,
+              output_tokens: 200,
+            },
+            last_token_usage: {
+              input_tokens: 10000,
+              cached_input_tokens: 8000,
+              output_tokens: 200,
+            },
+          },
+        },
+      }),
+      JSON.stringify({
+        type: "event_msg",
+        timestamp: "2026-12-31T18:00:02.000Z",
+        payload: {
+          type: "token_count",
+          info: {
+            total_token_usage: {
+              input_tokens: 10000,
+              cached_input_tokens: 8000,
+              output_tokens: 200,
+            },
+            last_token_usage: {
+              input_tokens: 10000,
+              cached_input_tokens: 8000,
+              output_tokens: 200,
+            },
+          },
+        },
+      }),
+    ].join("\n");
+
+    const session = await parseTrace(lines);
+    expect(session.parseWarnings).toEqual([]);
+    expect(session.turns).toHaveLength(1);
+    expect(session.turns[0]?.usage?.totalInput).toBe(10000);
+    expect(session.turns[0]?.usage?.output).toBe(200);
+  });
+
+  test("silently ignores known-benign Claude Code record types with zero parse warnings", async () => {
+    const lines = [
+      JSON.stringify({
+        type: "file-history-snapshot",
+        sessionId: "claude-benign-1",
+        snapshot: {},
+      }),
+      JSON.stringify({
+        type: "queue-operation",
+        sessionId: "claude-benign-1",
+        operation: "dequeue",
+      }),
+      JSON.stringify({
+        type: "attachment",
+        sessionId: "claude-benign-1",
+        name: "notes.txt",
+      }),
+      JSON.stringify({
+        type: "last-prompt",
+        sessionId: "claude-benign-1",
+        prompt: "hi",
+      }),
+      JSON.stringify({
+        type: "user",
+        sessionId: "claude-benign-1",
+        timestamp: "2026-12-31T19:00:00.000Z",
+        message: { role: "user", content: "Hello" },
+      }),
+    ].join("\n");
+
+    const session = await parseTrace(lines);
+    expect(session.format).toBe("claude-code");
+    expect(session.parseWarnings).toEqual([]);
+    expect(session.turns).toHaveLength(1);
+  });
 });

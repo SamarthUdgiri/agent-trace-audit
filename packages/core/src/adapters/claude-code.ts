@@ -27,6 +27,12 @@ import {
 } from "./types.js";
 
 const CLAUDE_RECORD_TYPES = new Set(["assistant", "user", "system", "progress", "summary"]);
+const CLAUDE_BENIGN_TYPES = new Set([
+  "file-history-snapshot",
+  "queue-operation",
+  "attachment",
+  "last-prompt",
+]);
 
 function parseClaudeUsage(raw: unknown): NormalizedUsage | undefined {
   if (!isRecord(raw)) {
@@ -111,6 +117,8 @@ export const claudeCodeAdapter: TraceAdapter = {
     const turns: TraceTurn[] = [];
     const parseWarnings: ParseWarning[] = [];
     const invocationTurnMap = new Map<string, TraceTurn>();
+    const assistantTurnByMessageId = new Map<string, TraceTurn>();
+    const assistantTextPartsByTurn = new Map<TraceTurn, string[]>();
     const timeBounds: TimeBounds = {};
 
     let sessionId: string | undefined;
@@ -143,6 +151,9 @@ export const claudeCodeAdapter: TraceAdapter = {
       }
 
       const type = asString(parsed.type);
+      if (type && CLAUDE_BENIGN_TYPES.has(type)) {
+        continue;
+      }
       if (!type || !CLAUDE_RECORD_TYPES.has(type)) {
         parseWarnings.push({
           line: lineNumber,
@@ -227,16 +238,49 @@ export const claudeCodeAdapter: TraceAdapter = {
           }
         }
 
+        const messageId = asString(message?.id);
+        const parsedUsage = parseClaudeUsage(message?.usage);
+        const existingTurn = messageId ? assistantTurnByMessageId.get(messageId) : undefined;
+
+        if (existingTurn) {
+          if (!existingTurn.model) {
+            existingTurn.model = asString(message?.model);
+          }
+          if (parsedUsage) {
+            existingTurn.usage = parsedUsage;
+          }
+          if (toolCalls.length > 0) {
+            existingTurn.toolCalls.push(...toolCalls);
+            for (const call of toolCalls) {
+              invocationTurnMap.set(call.id, existingTurn);
+            }
+          }
+          if (textParts.length > 0) {
+            const parts = assistantTextPartsByTurn.get(existingTurn) ?? [];
+            parts.push(...textParts);
+            assistantTextPartsByTurn.set(existingTurn, parts);
+            existingTurn.textSummary = buildSnippet(parts.join("\n"), options.includeSnippets);
+          }
+          continue;
+        }
+
         const turn: TraceTurn = {
           index: turns.length,
           role: "assistant",
           timestamp,
           model: asString(message?.model),
-          usage: parseClaudeUsage(message?.usage),
+          usage: parsedUsage,
           toolCalls,
           toolOutcomes: [],
           textSummary: buildSnippet(textParts.join("\n"), options.includeSnippets),
         };
+
+        if (messageId) {
+          assistantTurnByMessageId.set(messageId, turn);
+        }
+        if (textParts.length > 0) {
+          assistantTextPartsByTurn.set(turn, [...textParts]);
+        }
 
         for (const call of toolCalls) {
           invocationTurnMap.set(call.id, turn);

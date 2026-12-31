@@ -70,6 +70,27 @@ function parseCodexLastUsage(payload: Record<string, unknown>): NormalizedUsage 
   return usage;
 }
 
+function getCodexTotalUsageFingerprint(payload: Record<string, unknown>): string | undefined {
+  const info = isRecord(payload.info) ? payload.info : undefined;
+  const total = isRecord(payload.total_token_usage)
+    ? payload.total_token_usage
+    : isRecord(info?.total_token_usage)
+      ? info.total_token_usage
+      : undefined;
+
+  if (!total) {
+    return undefined;
+  }
+
+  return [
+    asNumber(total.input_tokens) ?? "",
+    asNumber(total.cached_input_tokens) ?? "",
+    asNumber(total.output_tokens) ?? "",
+    asNumber(total.reasoning_output_tokens) ?? "",
+    asNumber(total.total_tokens) ?? "",
+  ].join(":");
+}
+
 function parseCodexToolArgs(payload: Record<string, unknown>): unknown {
   if (payload.input !== undefined) {
     if (typeof payload.input === "string") {
@@ -189,6 +210,7 @@ export const codexCliAdapter: TraceAdapter = {
     let gitBranch: string | undefined;
     let currentModel: string | undefined;
     let openAssistantTurn: TraceTurn | undefined;
+    let lastTotalUsageFingerprint: string | undefined;
     let validRecords = 0;
     let lineNumber = 0;
 
@@ -359,6 +381,13 @@ export const codexCliAdapter: TraceAdapter = {
       if (type === "event_msg" && payload) {
         const eventType = asString(payload.type);
         if (eventType === "token_count") {
+          const totalFingerprint = getCodexTotalUsageFingerprint(payload);
+          if (totalFingerprint !== undefined && totalFingerprint === lastTotalUsageFingerprint) {
+            continue;
+          }
+          if (totalFingerprint !== undefined) {
+            lastTotalUsageFingerprint = totalFingerprint;
+          }
           const usage = parseCodexLastUsage(payload);
           if (usage) {
             const turn = ensureAssistantTurn(timestamp);
